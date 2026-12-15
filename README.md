@@ -1,101 +1,176 @@
-# SH-22 — a humanoid that stands, walks, runs and performs, in MuJoCo
+<div align="center">
+  <img src="assets/sh22-social-preview.png" alt="SH-22 humanoid running in the MuJoCo simulation" width="1100">
 
-A 22-DoF, 1.70 m, 58.6 kg humanoid simulated in [MuJoCo](https://mujoco.org). It **stands and recovers from a push, walks, runs with a flight phase, and performs a
-choreographed show** (wave, squat, sway, dance, bow). Everything is produced by model-based control — no learned policy.
+  <h1>SH-22 — A Humanoid in MuJoCo</h1>
+  <p><strong>Model-based balance, walking, flight-phase running, and a choreographed motion show.</strong></p>
 
-> Course project, *Autonomous Robots* (MSc Artificial Intelligence). Simulation only: nothing here says anything about real-hardware safety.
+  <p>
+    <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+    <img src="https://img.shields.io/badge/Simulator-MuJoCo-2563EB" alt="MuJoCo">
+    <img src="https://img.shields.io/badge/Control-Whole--Body%20QP-7C3AED" alt="Whole-body QP control">
+    <img src="https://img.shields.io/badge/Policy-Model--Based-0F9D8A" alt="Model-based, no learned policy">
+  </p>
 
-## Watch it (four commands, live viewer, the camera follows the robot)
+  <p><b>22 DoF</b> &nbsp;·&nbsp; <b>1.70 m</b> &nbsp;·&nbsp; <b>58.6 kg</b> &nbsp;·&nbsp; Simulation only</p>
+</div>
 
-| Behaviour | Command | What you see |
-|---|---|---|
-| Standing | `python run.py stand --push --viewer` | straight-knee stance (knee 21°), 100 N sideways push at t = 5 s |
-| Walking | `python run3.py walk --viewer` | 0.4 m/s, knees ≈ 45° |
-| Running | `python run3.py run --viewer` | 2.5 m/s with a flight phase (preset: actuator limits × 1.5, see *Limitations*) |
-| Show | `python run.py show --viewer` | prints its own timeline: wave → hands up + squat → sway → dance → bow |
+## 🎬 Watch SH-22 run
 
-Close the window to stop. Add `--video results/x.mp4` to record (needs ffmpeg, `pip install imageio-ffmpeg` is enough).
+<p align="center">
+  <a href="results/run_2.5_strong.mp4">
+    <img src="assets/sh22-run-preview.gif" alt="Animated preview of the SH-22 2.5 m/s MuJoCo run — click to open the full video" width="640">
+  </a>
+  <br>
+  <em>Click the animated preview to open the full MP4.</em>
+</p>
 
-## Results (author's machine, `python run_all.py`)
+**More simulation clips:** [0.4 m/s walk](results/walk_0.4.mp4) · [2.5 m/s run](results/run_2.5_strong.mp4) · [choreographed show](results/show.mp4)
 
-| Experiment | Sim. time | Fell | Max tilt | Forward | Notes |
-|---|---|---|---|---|---|
-| stand + 100 N push | 10 s | no | 0.9° | 0.04 m | knee 21°, pelvis height unchanged by the push |
-| walk 0.4 m/s | 30 s | no | 1.3° | 10.51 m | 88 steps, peak torque 158 N·m |
-| walk 0.4 m/s + 50 N push | 15 s | no | 3.3° | 4.72 m | |
-| run 1.5 m/s | 30 s | no | 8.6° | 35.9 m | measured flight 19 %, 188 steps/min, feet alternate 100 %, arm swing correlation −0.90 |
-| run 2.5 m/s, actuators × 1.5 | 15 s | no | 10.0° | 26.28 m | 37 steps, measured flight 16 %, peak torque 374 N·m |
-| run 2.0 m/s, default actuators | 15.1 s | **yes** | – | 16.45 m | the limit of the unmodified robot |
-| show (amplitudes [1.0, 0.4, 0.8, 0.8, 1.0]) | 20 s | no | 29.1° (incl. 26° commanded bow) | 0.02 m | ends at the stand height (0.979 m) |
+> SH-22 is a 22-degree-of-freedom humanoid model built and controlled in [MuJoCo](https://mujoco.org/). The project explores classical, model-based robotics: it uses planners, inverse kinematics, joint control, and a whole-body quadratic program—not a learned locomotion policy.
+>
+> **Safety:** simulation project only. The results do not establish that the controller or model is safe for real hardware.
 
-Figures (`python make_figures.py`): `results/figs/*_overview.png` (speed, height, tilt) and `*_contacts.png` (measured foot contact, flight phase).
+## ✨ What it can do
 
-## How it works
+- **Stand and respond to a push** with a joint-level controller.
+- **Walk at 0.4 m/s** using capture-point foot placement.
+- **Run with a flight phase** using a run planner and whole-body control.
+- **Perform a motion sequence:** wave, squat, sway, dance, and bow.
+- **Log and inspect experiments:** CSV trajectories, foot-contact plots, and run summaries are included under [`results/`](results/).
 
+## 📊 Results snapshot
+
+Results below are from the committed [`results/summary.md`](results/summary.md) and its CSV logs. They are simulation measurements from this project’s current setup—not hardware benchmarks.
+
+| Experiment | Simulated | Fell? | Forward distance | Max tilt | Notes |
+|---|---:|:---:|---:|---:|---|
+| Stand + push | 10.0 s | No | — | 0.9° | Standing knee angle: 21° |
+| Walk · 0.4 m/s | 30.0 s | No | 10.51 m | 1.3° | Peak torque: 158 N·m |
+| Walk · 0.4 m/s + 50 N push | 15.0 s | No | 4.72 m | 3.3° | Push-recovery test |
+| Run · 2.5 m/s | 15.0 s | No | 26.46 m | 9.5° | **Actuator limits scaled ×1.5**; measured flight: 16.1% |
+| Choreographed show | 20.1 s | No | 0.02 m | 29.1° | Includes the commanded 26° bow |
+
+### Honest limits of the running tests
+
+The fastest validated run above uses **1.5× actuator limits in simulation**; this is a modeling assumption, not the stock-actuator result. In the committed default-limit tests, the 1.5 m/s run fell at **18.57 s**, and the 2.0 m/s run fell at **15.93 s**. The run gait remains sensitive to parameters. See the CSV logs and plots rather than treating one successful preset as a general stability guarantee.
+
+<p align="center">
+  <img src="results/figs/run_2.5_strong_overview.png" alt="Speed, height, and pelvis-tilt metrics for the 2.5 m/s run" width="850">
+</p>
+
+<details>
+  <summary>View measured foot contacts</summary>
+  <p align="center">
+    <img src="results/figs/run_2.5_strong_contacts.png" alt="Measured left and right foot contacts during the 2.5 m/s run" width="850">
+  </p>
+</details>
+
+## 🧠 Control architecture
+
+```mermaid
+flowchart LR
+    CLI[Run command: speed / push] --> PLAN[Walk or run planner]
+    PLAN --> REF[COM, swing-foot, and contact references]
+    REF --> QP[Whole-body QP · OSQP]
+    QP --> SIM[MuJoCo simulation]
+
+    SHOW[Show choreography] --> IK[Quasi-static leg IK]
+    IK --> PD[Joint PD + physics feed-forward]
+    PD --> SIM
+
+    SIM --> STATE[Measured state, contacts, and forces]
+    STATE --> PLAN
 ```
-speed command ─► planner (walk / run) ─► reference: COM, foot paths, contacts ─► whole-body QP (OSQP) ─► torques ─► MuJoCo
-choreography ──► quasi-static leg IK ──► joint trajectories ───────────────────► joint PD + gravity/contact feed-forward ─► torques
+
+### Locomotion controller
+
+At each control step, the whole-body controller solves a QP for generalized accelerations and contact wrenches. The formulation combines floating-base dynamics with contact and friction constraints, torque limits, and weighted tasks for the COM, pelvis attitude, swing feet, and joint posture. The run planner adds a parabolic stance-height profile, ballistic flight, foot placement, and arm counter-swing.
+
+### Standing and show controller
+
+The show is handled separately: a choreography is converted to leg targets with quasi-static inverse kinematics, then tracked with joint PD and physics feed-forward. This avoids asking the whole-body QP to satisfy an over-constrained static-show task.
+
+## 🚀 Quick start
+
+The commands below are written for Python 3.11 and work in Anaconda Prompt or PowerShell after Conda is installed.
+
+```powershell
+conda create -n humanoid python=3.11 -y
+conda activate humanoid
+python -m pip install -r requirements.txt
 ```
 
-* **Standing and show — joint PD with physics feed-forward** (`controller.py`, `show_pd.py`). For the show, the choreography (`show_wbc.py`: arm/neck gestures, COM offsets,
-  pelvis pitch for the bow) is turned into leg joint angles by inverse kinematics every 20 ms: both feet flat, the pelvis moved until the COM is over the soles
-  (quasi-static balance). The amplitude of each of the five parts is calibrated automatically with headless dry runs (cached in `results/`).
-* **Walking and running — whole-body controller** (`wbc.py`). One QP per control step (500 Hz): unknowns are generalised accelerations and one 6-D contact wrench per foot in contact;
-  hard constraints are the floating-base dynamics, zero acceleration of grounded feet, friction pyramid, centre of pressure inside the sole and torque limits; weighted tasks are COM,
-  pelvis attitude, swing-foot pose and joint posture. Run mode adds contact gating (a planned stance foot that is still in the air stays a swing foot) and a knee lower limit.
-* **Walk planner** (`planner.WalkPlanner`): linear inverted pendulum with capture-point foot placement. **Run planner** (`planner.RunPlanner`): parabolic COM height in stance
-  (so the COM leaves the ground with vertical velocity g·T_f/2), ballistic flight, Raibert-style foot placement, arm counter-swing, optional front-loaded swing (`swing_skew`).
-
-## Engineering findings (negative results included)
-
-1. **Show with the whole-body QP failed.** In every setting the robot slowly sank to 0.45–0.6 m pelvis height ("kneeling"): COM, pelvis-attitude and fixed-foot tasks over-constrain 5-DoF legs.
-   Fix: stiff joint PD + quasi-static leg IK.
-2. **Global-state bug.** `run3.py` set the leg damping to 0.5 (WBC) and a PD-controlled show started later in the same process inherited it and fell. Now restored from `config.LEG_DAMPING_DEFAULT`.
-3. **Measurement artefact.** Impact bounce made touchdown counting report 299 steps/min and 62 % alternation; touchdowns are now counted only after ≥ 40 ms in the air.
-4. **Straight-knee running was investigated and did not work.** With the COM at 0.90–1.03 m (knees 82°–45°) every run fell after 5.4–6.4 s, for 41 random parameter sets and after the fixes below.
-   `diagnose_run.py` (6 ms resolution) showed (a) the trailing swing leg fully straight after take-off — fixed by a front-loaded swing and a reach clamp; (b) then the stance leg running out of length at toe-off
-   (stance knee 1.3 → 0.05 → −0.23 rad, torque saturated at 600 N·m, push-off vz 0.1 instead of 0.29 m/s, next landing 2531 N), since the QP knew torque but not joint-position limits — a knee limit was added; (c) a shorter stance (T_s = 0.15 s) still fell.
-   The validated run therefore keeps the original crouched stance (COM 0.85 m, knee 93°).
-
-## Limitations
-
-* **Running is crouched** (knee 93° in the nominal stance) and uses **actuator limits × 1.5** (`--tau-scale 1.0` removes this; then the robot runs at 1.5 m/s and falls at 2.0 m/s).
-* The run gait is only marginally stable: tiny parameter changes decide between 25 s and a fall.
-* **No turning**: legs have no hip-yaw joint. The show's squat is shallow (amplitude 0.4) and the choreography has no spins.
-* Flat ground only, floor friction 0.6 by default; push recovery is limited (100 N / 0.2 s makes the walk fall).
-* Hand-tuned parameters; `tune_run.py` is a local random search, not a guarantee.
-
-## Install and reproduce
+Run a behaviour in the live MuJoCo viewer:
 
 ```bash
-conda create -n humanoid python=3.11 -y && conda activate humanoid
-pip install -r requirements.txt            # mujoco, numpy, scipy, osqp, matplotlib, imageio-ffmpeg
-python run_all.py --videos                 # all experiments -> results/summary.md, CSV logs, mp4
-python make_figures.py                     # -> results/figs/*.png
-python analyze_gait.py results/run_2.5_strong.csv   # cadence, step length, flight, arm swing vs. human ranges
+# Walk at 0.4 m/s
+python run3.py walk --speed 0.4 --viewer
+
+# Reproduce the 2.5 m/s, 15-second run preset shown above
+python run3.py run --speed 2.5 --tau-scale 1.5 --ramp 5 --time 15 --viewer
+
+# Standing, standing with a push, or the choreographed show
+python run.py stand --viewer
+python run.py stand --push --viewer
+python run.py show --viewer
 ```
 
-Other tools: `python show_wbc.py` (choreography self-test, no MuJoCo), `python sweep_height.py` (COM height study of running),
-`python diagnose_run.py --com-height 0.95` (fine log around the first violent landing), `python tune_run.py` (random search), `python sweep_show.py`.
-Please add the exact versions you used (`pip freeze | findstr /i "mujoco osqp numpy scipy"`) to `requirements.txt` before publishing.
+To record a run and save a CSV for analysis:
 
-## Repository layout
-
-```
-model/sh22.xml        MJCF model (generated by design_robot.py)     config.py       all tunable numbers
-robot.py              MuJoCo wrapper + leg IK                       controller.py   joint PD / computed torque
-wbc.py                whole-body QP                                 planner.py      walk and run references
-show_wbc.py           show choreography                             show_pd.py      choreography -> leg IK trajectories
-run.py                stand + show runner                           run3.py         walk + run runner (delegates stand/show)
-run_all.py            all experiments + summary                     make_figures.py, analyze_gait.py   figures, gait statistics
-tune_run.py, sweep_height.py, sweep_show.py, diagnose_run.py        experiments   REPORT_fa.md   report (Persian)
+```powershell
+python run3.py run --speed 2.5 --tau-scale 1.5 --ramp 5 --time 15 --video results/my_run.mp4 --log results/my_run.csv
+python make_figures.py
 ```
 
-## References
+`--video` needs the video encoder available through the project’s video dependencies. The full benchmark script is `python run_all.py`; add `--videos` to record MP4s for the experiments as well.
 
-1. E. Todorov, T. Erez, Y. Tassa, "MuJoCo: A physics engine for model-based control," IROS 2012.
-2. S. Kajita et al., "Biped walking pattern generation by using preview control of zero-moment point," ICRA 2003.
-3. J. Pratt et al., "Capture Point: A step toward humanoid push recovery," Humanoids 2006.
+## 🔬 Engineering lessons
+
+<details>
+  <summary>Selected failures and fixes</summary>
+
+  <ul>
+    <li><b>The first whole-body-QP show controller slowly sank.</b> The COM, pelvis-attitude, and fixed-foot objectives over-constrained the available leg motion. The show was moved to joint PD plus quasi-static IK.</li>
+    <li><b>Straighter-knee running was not robust.</b> A parameter sweep exposed swing-leg reach and stance-leg length problems. The validated gait therefore keeps a crouched stance, and the controller includes a knee limit.</li>
+    <li><b>Touchdown counting was fooled by impact bounce.</b> A minimum airborne-time check was added so brief contact chatter does not count as a new step.</li>
+  </ul>
+</details>
+
+## ⚠️ Limitations
+
+- The validated running posture is **crouched** (about 93° knee angle in the nominal stance).
+- The 2.5 m/s result uses **scaled actuator limits**; default-limit tests at 1.5 and 2.0 m/s fell in the recorded runs.
+- Flat ground only; the robot model has no hip-yaw joint, so turning and spins are not supported.
+- Push recovery and parameter robustness are limited; results can vary with configuration and simulator versions.
+- Nothing here is a real-robot deployment or safety claim.
+
+## 🗂️ Repository map
+
+| Path | Purpose |
+|---|---|
+| `model/sh22.xml` | MuJoCo MJCF model |
+| `config.py`, `poses.py`, `posture.py` | Model and behaviour configuration |
+| `planner.py`, `gait.py` | Walking/running references and gait logic |
+| `wbc.py`, `controller.py`, `robot.py` | Whole-body QP, joint control, and robot interface |
+| `run.py`, `run3.py`, `show_pd.py`, `show_wbc.py` | Simulation entry points and show control |
+| `run_all.py`, `make_figures.py`, `analyze_gait.py` | Benchmarks, plots, and gait analysis |
+| `results/` | CSV logs, summaries, videos, parameter files, and figures |
+
+For the full benchmark table, see [`results/summary.md`](results/summary.md). The figure-generation script is [`make_figures.py`](make_figures.py).
+
+## 📚 References
+
+1. E. Todorov, T. Erez, and Y. Tassa, “MuJoCo: A physics engine for model-based control,” IROS, 2012.
+2. S. Kajita et al., “Biped walking pattern generation by using preview control of zero-moment point,” ICRA, 2003.
+3. J. Pratt et al., “Capture Point: A step toward humanoid push recovery,” Humanoids, 2006.
 4. M. Raibert, *Legged Robots That Balance*, MIT Press, 1986.
-5. L. Sentis, O. Khatib, "Synthesis of whole-body behaviors through hierarchical control of behavioral primitives," Int. J. Humanoid Robotics, 2005.
-6. B. Stellato et al., "OSQP: An operator splitting solver for quadratic programs," Math. Programming Computation, 2020.
+5. L. Sentis and O. Khatib, “Synthesis of whole-body behaviors through hierarchical control of behavioral primitives,” *International Journal of Humanoid Robotics*, 2005.
+6. B. Stellato et al., “OSQP: An operator splitting solver for quadratic programs,” *Mathematical Programming Computation*, 2020.
+
+## 📄 License
+
+There is currently no `LICENSE` file in this repository. Until a license is selected and added, please contact the author before reusing or redistributing the code or model.
+
+---
+
+<p align="center"><sub>Built as a course project in Autonomous Robots · MSc Artificial Intelligence · Simulation only</sub></p>
