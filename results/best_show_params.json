@@ -1,0 +1,23 @@
+{
+  "params": {
+    "pel_w": 4000.0,
+    "leg_w": 5.0,
+    "show_scale": 0.6,
+    "com_height": 1.03,
+    "show_speed": 2.0
+  },
+  "result": {
+    "pel_w": 4000.0,
+    "leg_w": 5.0,
+    "show_scale": 0.6,
+    "com_height": 1.03,
+    "show_speed": 2.0,
+    "ok": false,
+    "survived": true,
+    "tilt_err_deg": 7.2,
+    "min_pelvis_z": 0.579,
+    "final_pelvis_z": 0.579,
+    "stand_pelvis_z": 0.929,
+    "knee_deg": 45.0
+  }
+}

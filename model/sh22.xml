@@ -1,0 +1,143 @@
+<mujoco model="sh22">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81"/>
+  <default><geom contype="0" conaffinity="0"/></default>
+  <visual><headlight diffuse="0.7 0.7 0.7" ambient="0.2 0.2 0.2"/><global azimuth="140" elevation="-15"/></visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="512"/>
+    <texture type="2d" name="grid" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="grid" texture="grid" texuniform="true" texrepeat="5 5" reflectance="0.15"/>
+  </asset>
+  <worldbody>
+    <light pos="1 0 3.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="grid" contype="1" conaffinity="1" friction="1.0 0.005 0.0001"/>
+    <body name="pelvis" pos="0 0 1.0">
+      <freejoint name="root"/>
+      <geom type="box" size="0.09 0.15 0.06" mass="9.0" rgba="0.3 0.3 0.35 1"/>
+      <body name="torso" pos="0 0 0.27">
+        <geom type="box" size="0.09 0.15 0.21" mass="28.0" rgba="0.1 0.45 0.8 1"/>
+        <body name="neck_yaw_link" pos="0 0 0.21">
+          <inertial pos="0 0 0" mass="0.05" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="neck_yaw" axis="0 0 1" range="-1.4 1.4" damping="0.05" armature="0.005"/>
+          <body name="head" pos="0 0 0.0">
+            <joint name="neck_pitch" axis="0 1 0" range="-0.6 0.6" damping="0.05" armature="0.005"/>
+            <geom name="neck_visual" type="cylinder" fromto="0 0 -0.03 0 0 0.06" size="0.045" mass="0.001" contype="0" conaffinity="0" rgba="0.95 0.95 0.95 1"/>
+            <geom type="sphere" pos="0 0 0.11" size="0.10" mass="4.5" rgba="0.95 0.95 0.95 1"/>
+          </body>
+        </body>
+
+        <body name="left_shoulder_pitch_link" pos="0 0.2 0.17">
+          <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="left_shoulder_pitch" axis="0 1 0" range="-3.0 3.0" damping="0.05" armature="0.01"/>
+          <body name="left_shoulder_roll_link">
+            <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
+            <joint name="left_shoulder_roll" axis="1 0 0" range="-0.3 3.0" damping="0.05" armature="0.01"/>
+            <body name="left_upper_arm">
+              <joint name="left_shoulder_yaw" axis="0 0 1" range="-1.6 1.6" damping="0.05" armature="0.01"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.31" size="0.045" mass="2.2" rgba="0.9 0.5 0.1 1"/>
+              <body name="left_forearm" pos="0 0 -0.31">
+                <joint name="left_elbow" axis="0 -1 0" range="0 2.5" damping="0.05" armature="0.01"/>
+                <geom type="capsule" fromto="0 0 0 0 0 -0.3" size="0.037" mass="1.5" rgba="0.9 0.5 0.1 1"/>
+                <body name="left_hand" pos="0 0 -0.3">
+                  <joint name="left_wrist_roll" axis="0 0 1" range="-1.6 1.6" damping="0.02" armature="0.005"/>
+                  <geom type="box" pos="0 0 -0.08" size="0.03 0.05 0.08" mass="0.6" rgba="0.9 0.5 0.1 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+
+        <body name="right_shoulder_pitch_link" pos="0 -0.2 0.17">
+          <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="right_shoulder_pitch" axis="0 1 0" range="-3.0 3.0" damping="0.05" armature="0.01"/>
+          <body name="right_shoulder_roll_link">
+            <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
+            <joint name="right_shoulder_roll" axis="1 0 0" range="-3.0 0.3" damping="0.05" armature="0.01"/>
+            <body name="right_upper_arm">
+              <joint name="right_shoulder_yaw" axis="0 0 1" range="-1.6 1.6" damping="0.05" armature="0.01"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.31" size="0.045" mass="2.2" rgba="0.9 0.5 0.1 1"/>
+              <body name="right_forearm" pos="0 0 -0.31">
+                <joint name="right_elbow" axis="0 -1 0" range="0 2.5" damping="0.05" armature="0.01"/>
+                <geom type="capsule" fromto="0 0 0 0 0 -0.3" size="0.037" mass="1.5" rgba="0.9 0.5 0.1 1"/>
+                <body name="right_hand" pos="0 0 -0.3">
+                  <joint name="right_wrist_roll" axis="0 0 1" range="-1.6 1.6" damping="0.02" armature="0.005"/>
+                  <geom type="box" pos="0 0 -0.08" size="0.03 0.05 0.08" mass="0.6" rgba="0.9 0.5 0.1 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+
+        <body name="left_hip_pitch_link" pos="0 0.1 -0.06">
+          <inertial pos="0 0 0" mass="0.15" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="left_hip_pitch" axis="0 1 0" range="-2.0 1.0" damping="0.1" armature="0.05"/>
+          <body name="left_hip_roll_link">
+            <inertial pos="0 0 0" mass="0.15" diaginertia="1e-4 1e-4 1e-4"/>
+            <joint name="left_hip_roll" axis="1 0 0" range="-0.6 0.6" damping="0.1" armature="0.05"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.43" size="0.06" mass="4.0" rgba="0.1 0.45 0.8 1"/>
+            <body name="left_shank_link" pos="0 0 -0.43">
+              <joint name="left_knee" axis="0 1 0" range="0 2.4" damping="0.1" armature="0.05"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.43" size="0.05" mass="2.4" rgba="0.1 0.45 0.8 1"/>
+              <body name="left_ankle_pitch_link" pos="0 0 -0.43">
+                <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
+                <joint name="left_ankle_pitch" axis="0 1 0" range="-1.0 0.8" damping="0.1" armature="0.03"/>
+                <body name="left_foot">
+                  <joint name="left_ankle_roll" axis="1 0 0" range="-0.5 0.5" damping="0.1" armature="0.01"/>
+                  <geom name="left_sole" type="box" pos="0.05 0 -0.06" size="0.14 0.05 0.015" mass="1.2"
+                        contype="1" conaffinity="1" friction="1.0 0.005 0.0001" rgba="0.15 0.15 0.15 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+
+        <body name="right_hip_pitch_link" pos="0 -0.1 -0.06">
+          <inertial pos="0 0 0" mass="0.15" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="right_hip_pitch" axis="0 1 0" range="-2.0 1.0" damping="0.1" armature="0.05"/>
+          <body name="right_hip_roll_link">
+            <inertial pos="0 0 0" mass="0.15" diaginertia="1e-4 1e-4 1e-4"/>
+            <joint name="right_hip_roll" axis="1 0 0" range="-0.6 0.6" damping="0.1" armature="0.05"/>
+            <geom type="capsule" fromto="0 0 0 0 0 -0.43" size="0.06" mass="4.0" rgba="0.1 0.45 0.8 1"/>
+            <body name="right_shank_link" pos="0 0 -0.43">
+              <joint name="right_knee" axis="0 1 0" range="0 2.4" damping="0.1" armature="0.05"/>
+              <geom type="capsule" fromto="0 0 0 0 0 -0.43" size="0.05" mass="2.4" rgba="0.1 0.45 0.8 1"/>
+              <body name="right_ankle_pitch_link" pos="0 0 -0.43">
+                <inertial pos="0 0 0" mass="0.1" diaginertia="1e-4 1e-4 1e-4"/>
+                <joint name="right_ankle_pitch" axis="0 1 0" range="-1.0 0.8" damping="0.1" armature="0.03"/>
+                <body name="right_foot">
+                  <joint name="right_ankle_roll" axis="1 0 0" range="-0.5 0.5" damping="0.1" armature="0.01"/>
+                  <geom name="right_sole" type="box" pos="0.05 0 -0.06" size="0.14 0.05 0.015" mass="1.2"
+                        contype="1" conaffinity="1" friction="1.0 0.005 0.0001" rgba="0.15 0.15 0.15 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="left_hip_pitch" joint="left_hip_pitch" gear="1" ctrllimited="true" ctrlrange="-300 300"/>
+    <motor name="left_hip_roll" joint="left_hip_roll" gear="1" ctrllimited="true" ctrlrange="-200 200"/>
+    <motor name="left_knee" joint="left_knee" gear="1" ctrllimited="true" ctrlrange="-400 400"/>
+    <motor name="left_ankle_pitch" joint="left_ankle_pitch" gear="1" ctrllimited="true" ctrlrange="-200 200"/>
+    <motor name="left_ankle_roll" joint="left_ankle_roll" gear="1" ctrllimited="true" ctrlrange="-120 120"/>
+    <motor name="right_hip_pitch" joint="right_hip_pitch" gear="1" ctrllimited="true" ctrlrange="-300 300"/>
+    <motor name="right_hip_roll" joint="right_hip_roll" gear="1" ctrllimited="true" ctrlrange="-200 200"/>
+    <motor name="right_knee" joint="right_knee" gear="1" ctrllimited="true" ctrlrange="-400 400"/>
+    <motor name="right_ankle_pitch" joint="right_ankle_pitch" gear="1" ctrllimited="true" ctrlrange="-200 200"/>
+    <motor name="right_ankle_roll" joint="right_ankle_roll" gear="1" ctrllimited="true" ctrlrange="-120 120"/>
+    <motor name="left_shoulder_pitch" joint="left_shoulder_pitch" gear="1" ctrllimited="true" ctrlrange="-70 70"/>
+    <motor name="left_shoulder_roll" joint="left_shoulder_roll" gear="1" ctrllimited="true" ctrlrange="-70 70"/>
+    <motor name="left_shoulder_yaw" joint="left_shoulder_yaw" gear="1" ctrllimited="true" ctrlrange="-50 50"/>
+    <motor name="left_elbow" joint="left_elbow" gear="1" ctrllimited="true" ctrlrange="-50 50"/>
+    <motor name="left_wrist_roll" joint="left_wrist_roll" gear="1" ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="right_shoulder_pitch" joint="right_shoulder_pitch" gear="1" ctrllimited="true" ctrlrange="-70 70"/>
+    <motor name="right_shoulder_roll" joint="right_shoulder_roll" gear="1" ctrllimited="true" ctrlrange="-70 70"/>
+    <motor name="right_shoulder_yaw" joint="right_shoulder_yaw" gear="1" ctrllimited="true" ctrlrange="-50 50"/>
+    <motor name="right_elbow" joint="right_elbow" gear="1" ctrllimited="true" ctrlrange="-50 50"/>
+    <motor name="right_wrist_roll" joint="right_wrist_roll" gear="1" ctrllimited="true" ctrlrange="-20 20"/>
+    <motor name="neck_yaw" joint="neck_yaw" gear="1" ctrllimited="true" ctrlrange="-15 15"/>
+    <motor name="neck_pitch" joint="neck_pitch" gear="1" ctrllimited="true" ctrlrange="-15 15"/>
+  </actuator>
+</mujoco>
