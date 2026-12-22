@@ -35,13 +35,15 @@ def _parse_overrides(items):
 
 
 def simulate(mode, time_s=None, speed=0.4, friction=None, push=0.0, video=None, debug=False,
-             viewer_on=False, log=None, overrides=None, quiet=False, tau_scale=1.0, ramp=None, com_height=None, trace=None):
+             viewer_on=False, log=None, overrides=None, quiet=False, tau_scale=1.0, ramp=None, com_height=None, trace=None,
+             balance_log=None, push_dir="y", push_dur=0.2, push_t=5.0):
     """Run one experiment and return a dict of metrics."""
     if mode in ("show", "stand"):                      # PD / computed-torque controlled behaviours live in run.py
         import run as R
         ov = overrides or {}
         return R.simulate_pd(mode, time_s, push=push, friction=friction, video=video, viewer_on=viewer_on, log=log,
-                             com_height=ov.get("com_height", com_height), show_speed=ov.get("show_speed", 1.5), quiet=quiet, show_scale=ov.get("show_scale"))
+                             com_height=ov.get("com_height", com_height), show_speed=ov.get("show_speed", 1.5), quiet=quiet, show_scale=ov.get("show_scale"),
+                             balance_log=balance_log, push_dir=push_dir, push_dur=push_dur, push_t=push_t)
     if com_height is None and mode == "walk":
         com_height = 1.03                              # knees ~45 deg instead of ~93 deg; validated by sweep_height.py
     C.LEG_DAMPING = [0.5] * 5          # WBC needs no artificial joint damping
@@ -110,6 +112,11 @@ def simulate(mode, time_s=None, speed=0.4, friction=None, push=0.0, video=None, 
         viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = (3.0 if mode == "show" else 4.0), 140, -10
         viewer.cam.lookat[:] = d.qpos[:3]
 
+    bal = None
+    if balance_log is not None:
+        from balance_metrics import BalanceLogger
+        bal = BalanceLogger(r)
+    x_start = float(d.qpos[0])
     dt = m.opt.timestep
     hold = int(0.5 / dt)
     wall_start = time.perf_counter()
@@ -140,9 +147,11 @@ def simulate(mode, time_s=None, speed=0.4, friction=None, push=0.0, video=None, 
         if trace is not None and trace(i, d, r, wbc, ref, tau, plan):      # debugging hook (diagnose_run.py)
             break
         d.xfrc_applied[r.pelvis_body, :] = 0
-        if push and 5.0 <= t < 5.2:
-            d.xfrc_applied[r.pelvis_body, 1] = push
+        if push and push_t <= t < push_t + push_dur:
+            d.xfrc_applied[r.pelvis_body, 0 if push_dir.lstrip('-') == 'x' else 1] = push * (-1.0 if push_dir.startswith('-') else 1.0)
         mujoco.mj_step2(m, d)
+        if bal is not None:
+            bal.record(d, tau)
         rr, pp, _ = r.pelvis_rpy()
         fz = r.foot_force()
         if i >= hold:
@@ -214,6 +223,11 @@ def simulate(mode, time_s=None, speed=0.4, friction=None, push=0.0, video=None, 
                max_tilt_err_deg=round(float(np.degrees(max_tilt_err)), 1), final_pelvis_z=round(float(d.qpos[2]), 3), stand_pelvis_z=round(float(pel[2]), 3),
                knee_deg=round(knee_deg, 0), cadence_spm=round(cadence, 0), step_len_m=round(step_len, 2), alternation_pct=round(alt, 0),
                flight_meas_pct=round(100 * n_fl_meas / max(n_tot - hold, 1), 1))
+    if bal is not None:
+        bal.save(balance_log, r.names)
+        res["balance"] = bal.summary(distance=float(d.qpos[0]) - x_start, joint_names=r.names)
+        if not quiet:
+            print("balance:", res["balance"])
     if not quiet:
         print(f"mode={mode} simulated={res['simulated']}s fell={'no' if fell is None else f'yes at {fell:.2f}s'} "
               f"min_pelvis_z={res['min_pelvis_z']} max_tilt={res['max_tilt_deg']}deg flight_planned={res['flight_pct']:.0f}% flight_measured={res['flight_meas_pct']:.0f}% tilt_err={res['max_tilt_err_deg']}deg "
@@ -230,6 +244,10 @@ def main(argv=None):
     ap.add_argument("--push", type=float, default=0.0, help="sideways push [N] for 0.2 s at t=5 s")
     ap.add_argument("--video", default=None)
     ap.add_argument("--log", default=None, help="CSV output path")
+    ap.add_argument("--push-dir", default="y", choices=["x", "-x", "y", "-y"])
+    ap.add_argument("--push-dur", type=float, default=0.2)
+    ap.add_argument("--push-time", type=float, default=5.0)
+    ap.add_argument("--balance-log", default=None, help="CSV with CoM, CoP, DCM, margins, forces, torques, power (balance_metrics.py)")
     ap.add_argument("--debug", action="store_true")
     ap.add_argument("--viewer", action="store_true", help="live MuJoCo viewer (camera follows the robot)")
     ap.add_argument("--set", action="append", help="override config value, e.g. --set Tf=0.12")
@@ -252,7 +270,8 @@ def main(argv=None):
         ov.update(json.load(open(a.params))["params"])
     ov.update(_parse_overrides(a.set))
     simulate(a.mode, a.time, a.speed, a.friction, a.push, a.video, a.debug, a.viewer, a.log, ov,
-             tau_scale=a.tau_scale, ramp=a.ramp, com_height=a.com_height)
+             tau_scale=a.tau_scale, ramp=a.ramp, com_height=a.com_height,
+             balance_log=a.balance_log, push_dir=a.push_dir, push_dur=a.push_dur, push_t=a.push_time)
 
 
 if __name__ == "__main__":

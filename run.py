@@ -4,6 +4,7 @@
     python run.py show  --viewer                   # whole-body show: squat, sway, dance, bow, arms, neck
     python run.py show  --show-speed 1.0 --viewer  # original (slower) speed; default is 1.5
     python run.py show  --show-scale 1.0 --viewer  # force full amplitude (default: largest stable one is chosen)
+    python run.py squat --squat-depth 0.2 --viewer  # slow squat: knee, ankle and hip torque vs depth (with --balance-log)
     python run.py show_old                         # old arm-only show (crouched stance)
     python run.py walk  --speed 0.0                # legacy stepping controller (crouched stance)
     python run.py stand --com-height 0.85          # original deep-crouch stance
@@ -83,19 +84,20 @@ def _stand(r, ik, h):
 
 
 def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_on=False, log=None,
-                com_height=None, show_speed=1.5, speed=0.0, quiet=False, show_scale=None, recalibrate=False):
+                com_height=None, show_speed=1.5, speed=0.0, quiet=False, show_scale=None, recalibrate=False,
+                balance_log=None, push_dir="y", push_dur=0.2, push_t=5.0, squat_depth=0.20):
     """Run one PD-controlled experiment; returns a dict of metrics."""
     if mode == "show" and show_scale is None:
         if not quiet:
             print("Calibrating the show amplitude of each part (headless dry runs, only the first time) ...")
         show_scale = _auto_show_scales(time_s, push, friction, com_height, show_speed, speed, quiet, recalibrate)
-    default_h = STRAIGHT_COM_HEIGHT if mode in ("stand", "show") else 0.85
+    default_h = STRAIGHT_COM_HEIGHT if mode in ("stand", "show", "squat") else 0.85
     C.LEG_DAMPING = list(C.LEG_DAMPING_DEFAULT)          # run3.py's WBC runs set 0.5 globally; the PD controller needs the real damping
     h0 = float(com_height) if com_height is not None else default_h
     r = Robot(); ik = LegIK(r); ctl = ComputedTorque(r)
     if friction is not None:
         r.m.geom_friction[:, 0] = friction          # floor AND feet (MuJoCo uses the larger of the two)
-    if mode in ("stand", "show"):
+    if mode in ("stand", "show", "squat"):
         q0, pel, h_used = _stand(r, ik, h0)
         if h_used < h0 - 1e-9 and not quiet:
             print(f"  stand COM height {h0:.3f} m was not reachable, using {h_used:.3f} m")
@@ -119,6 +121,13 @@ def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_o
             print("Computing leg trajectories (inverse kinematics) ...")
         show = ShowPD(r, ik, q0, pel, verbose=not quiet, force_scale=show_scale)
         T_default = show.duration + 1.5
+    elif mode == "squat":
+        from show_pd import ShowPD, SquatChoreo
+        import show_wbc as SW
+        SW.TIME_SCALE = 1.0
+        ch = SquatChoreo(q0, depth=squat_depth)
+        show = ShowPD(r, ik, q0, pel, squat_gain=1.0, verbose=not quiet, force_scale=1.0, ch=ch, duration=ch.total())
+        T_default = ch.total() + 1.5
     elif mode == "show_old":
         show = Show(r, q0); T_default = show_duration() + 1.0
     else:
@@ -140,6 +149,11 @@ def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_o
         viewer.cam.distance, viewer.cam.azimuth, viewer.cam.elevation = 3.0, 140, -10
         viewer.cam.lookat[:] = d.qpos[:3]
 
+    bal = None
+    if balance_log is not None:
+        from balance_metrics import BalanceLogger
+        bal = BalanceLogger(r)
+    x_start = float(d.qpos[0])
     qref, qprev, qdref, qddref = q0.copy(), q0.copy(), np.zeros(r.nu), np.zeros(r.nu)
     w, k = {"L": 0.5, "R": 0.5}, {"L": 1.0, "R": 1.0}
     every = 5                                  # reference update every 5 sim steps (100 Hz)
@@ -152,7 +166,7 @@ def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_o
         t = d.time
         if i >= hold and i % every == 0:
             qprev, qd_old = qref.copy(), qdref.copy()
-            if mode == "show":
+            if mode in ("show", "squat"):
                 qref, qdref, qddref, w = show.ref(t - 0.5)
             elif mode == "show_old":
                 qref = show.q_ref(t - 0.5)
@@ -164,10 +178,12 @@ def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_o
                 w, k = walker.w, walker.k
                 qdref = (qref - qprev) / (every * dt)
         d.xfrc_applied[r.pelvis_body, :] = 0
-        if push and 5.0 <= t < 5.2:
-            d.xfrc_applied[r.pelvis_body, 1] = push
-        d.ctrl[:] = ctl(qref, qdref, qddref if mode in ("show", "show_old") else None, w=w, k=k)
+        if push and push_t <= t < push_t + push_dur:          # horizontal force on the pelvis, direction x / -x / y / -y
+            d.xfrc_applied[r.pelvis_body, 0 if push_dir.lstrip('-') == 'x' else 1] = push * (-1.0 if push_dir.startswith('-') else 1.0)
+        d.ctrl[:] = ctl(qref, qdref, qddref if mode in ("show", "show_old", "squat") else None, w=w, k=k)
         mujoco.mj_step(m, d)
+        if bal is not None:
+            bal.record(d, d.ctrl)
         rr, pp, _ = r.pelvis_rpy()
         min_z = min(min_z, d.qpos[2]); max_tilt = max(max_tilt, abs(rr), abs(pp))
         if log and i % log_every == 0:
@@ -201,6 +217,11 @@ def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_o
                max_tilt_err_deg=round(float(np.degrees(max_tilt)), 1))
     if show is not None and mode == "show":
         res.update(ik_scale=show.scale_used, ik_com_err_mm=round(show.com_err_mm, 1))
+    if bal is not None:
+        bal.save(balance_log, r.names)
+        res["balance"] = bal.summary(distance=float(d.qpos[0]) - x_start, joint_names=r.names)
+        if not quiet:
+            print("balance:", res["balance"])
     if not quiet:
         extra = f" knee_at_stand={knee_deg:.0f}deg final_z={res['final_pelvis_z']} (stand_z={res['stand_pelvis_z']})"
         if "ik_scale" in res:
@@ -215,7 +236,8 @@ def simulate_pd(mode, time_s=None, push=0.0, friction=None, video=None, viewer_o
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["stand", "show", "show_old", "walk"])
+    ap.add_argument("mode", choices=["stand", "show", "show_old", "walk", "squat"])
+    ap.add_argument("--squat-depth", type=float, default=0.20, help="squat: how far the pelvis goes down [m] (default 0.20)")
     ap.add_argument("--time", type=float, default=None)
     ap.add_argument("--speed", type=float, default=0.0)
     ap.add_argument("--push", action="store_true", help="apply a 100 N sideways push for 0.2 s at t=5 s")
@@ -227,8 +249,15 @@ def main(argv=None):
     ap.add_argument("--show-speed", type=float, default=1.5, help="1 = original speed, 1.5 = 50 %% faster (default)")
     ap.add_argument("--show-scale", type=float, default=None, help="one amplitude 0.2-1.0 for the whole show (default: automatic, per part)")
     ap.add_argument("--recalibrate", action="store_true", help="redo the automatic show-amplitude calibration")
+    ap.add_argument("--push-force", type=float, default=None, help="push force in N (default 100 with --push)")
+    ap.add_argument("--push-dir", default="y", choices=["x", "-x", "y", "-y"])
+    ap.add_argument("--push-dur", type=float, default=0.2)
+    ap.add_argument("--push-time", type=float, default=5.0)
+    ap.add_argument("--balance-log", default=None, help="CSV with CoM, CoP, DCM, margins, forces, torques, power (balance_metrics.py)")
     a = ap.parse_args(argv)
-    simulate_pd(a.mode, a.time, 100.0 if a.push else 0.0, a.friction, a.video, a.viewer, a.log, a.com_height, a.show_speed, a.speed, show_scale=a.show_scale, recalibrate=a.recalibrate)
+    pf = a.push_force if a.push_force is not None else (100.0 if a.push else 0.0)
+    simulate_pd(a.mode, a.time, pf, a.friction, a.video, a.viewer, a.log, a.com_height, a.show_speed, a.speed, show_scale=a.show_scale, recalibrate=a.recalibrate,
+                balance_log=a.balance_log, push_dir=a.push_dir, push_dur=a.push_dur, push_t=a.push_time, squat_depth=a.squat_depth)
 
 
 if __name__ == "__main__":

@@ -332,4 +332,5 @@ class RunPlanner:
         q[r.arm_idx["L"][0]] += aa
         q[r.arm_idx["R"][0]] -= aa
         lean = p["lean"] * float(np.clip(self.v_cmd, 0, 3))
-        return dict(com=com, contacts=contacts, foot=footref, q=q, qd=np.zeros(22), qdd=np.zeros(22), pel_pitch=lean, gate_contacts=True, reach_clamp=True)
+        return dict(com=com, contacts=contacts, foot=footref, q=q, qd=np.zeros(22), qdd=np.zeros(22), pel_pitch=lean, gate_contacts=bool(self.p.get("gate", 0)),
+                    reach_clamp=bool(self.p.get("reach_clamp", 0)), knee_limit=bool(self.p.get("knee_limit", 0)))

@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+results/*.mp4
+.vscode/
+visuals/videos/
+results/_*.csv

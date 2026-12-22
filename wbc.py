@@ -205,7 +205,7 @@ class WholeBodyController:
                     row({2: 0.02, 5: -1.0}), row({2: 0.02, 5: 1.0})]
             Ai.append(np.array(cons)); lo.append(np.zeros(len(cons))); hi.append(np.full(len(cons), np.inf))
             Ai.append(row({2: 1.0})[None, :]); lo.append(np.array([-np.inf])); hi.append(np.array([6000.0]))
-        if ref.get("reach_clamp"):
+        if ref.get("knee_limit"):
             # The QP knows torque limits but not joint position limits: with near-straight legs it pushed the stance knee through its
             # limit (knee -0.42 rad in diagnose_run.py) with saturated torque.  Keep the knees at >= 0.03 rad (look-ahead 20 ms).
             kn = [r.names.index("left_knee"), r.names.index("right_knee")]

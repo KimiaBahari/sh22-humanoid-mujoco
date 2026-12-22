@@ -29,4 +29,5 @@ WALK = dict(T=0.32, width=0.24, init_u=0.035, gamma=0.3, max_width=0.40, min_wid
             z_c=COM_HEIGHT, kp_c=0.0, kd_c=0.0, ki_c=0.0)
 
 RUN = dict(Ts=0.22, Tf=0.10, ramp_steps=10, v_switch=0.5, width=0.16, c_x=0.9, k_fb=0.10, k_vy=0.15, k_y=0.9,
-           k_speed=0.05, gamma=0.5, swing_h=0.12, tgt_tau=0.05, arm_gain=1.8, arm_max=0.9, lean=0.05, swing_skew=1.0)
+           k_speed=0.05, gamma=0.5, swing_h=0.12, tgt_tau=0.05, arm_gain=1.8, arm_max=0.9, lean=0.05, swing_skew=1.0,
+           gate=0, reach_clamp=0, knee_limit=0)      # optional run-mode extras of the straight-knee study; OFF = the validated gait (--set gate=1 ...)

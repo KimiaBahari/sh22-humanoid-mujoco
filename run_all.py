@@ -22,9 +22,9 @@ EXPERIMENTS = {          # name: (mode, kwargs)
 }
 
 
-def stand_test():
+def stand_test(video=False):
     """Standing + sideways push with the computed-torque controller (run.py stand --push)."""
-    out = subprocess.run([sys.executable, "run.py", "stand", "--push", "--log", "results/stand.csv"], capture_output=True, text=True).stdout.strip().splitlines()
+    out = subprocess.run([sys.executable, "run.py", "stand", "--push", "--log", "results/stand.csv"] + (["--video", "results/stand.mp4"] if video else []), capture_output=True, text=True).stdout.strip().splitlines()
     line = out[-1] if out else ""
     m = re.search(r"fell=(\S+).*min_pelvis_z=(\S+) max_tilt=(\S+)deg", line)
     return dict(mode="stand+push", raw=line, fell=None if (m and m.group(1) == "no") else (m.group(1) if m else "?"),
@@ -44,7 +44,7 @@ def main():
     tuned = json.load(open(a.params))["params"] if a.params else {}
     summary = {}
     if not a.only or "stand" in a.only:
-        print("== stand + push"); summary["stand+push"] = stand_test(); print(summary["stand+push"]["raw"])
+        print("== stand + push"); summary["stand+push"] = stand_test(a.videos); print(summary["stand+push"]["raw"])
     for name, (mode, kw) in EXPERIMENTS.items():
         if a.only and name not in a.only:
             continue

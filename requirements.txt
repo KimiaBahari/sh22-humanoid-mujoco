@@ -4,3 +4,4 @@ scipy
 osqp
 matplotlib
 imageio-ffmpeg
+python-pptx

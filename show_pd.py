@@ -20,27 +20,30 @@ import show_wbc as SW
 
 
 class ShowPD:
-    def __init__(self, robot, ik, q_nom, pel_nom, squat_gain=1.6, dt_tab=0.02, scales=(1.0, 0.8, 0.6, 0.4), verbose=True, force_scale=None):
+    def __init__(self, robot, ik, q_nom, pel_nom, squat_gain=1.6, dt_tab=0.02, scales=(1.0, 0.8, 0.6, 0.4), verbose=True, force_scale=None, ch=None, duration=None):
         self.r, self.ik = robot, ik
         self.q_nom, self.pel_nom = q_nom.copy(), pel_nom.copy()
         self.squat_gain, self.dt = squat_gain, dt_tab
-        self.ch = SW.ShowWBC(robot, None, q_nom)                 # choreography functions only
+        self.ch = ch if ch is not None else SW.ShowWBC(robot, None, q_nom)    # choreography functions only
         W = C.FOOT_WIDTH
         self.tg = {"L": (np.array([0, W / 2, C.ANKLE_Z]), np.eye(3)), "R": (np.array([0, -W / 2, C.ANKLE_Z]), np.eye(3))}
         self.leg_mask = np.zeros(robot.nu, bool)
         for s in "LR":
             self.leg_mask[robot.leg_idx[s]] = True
         _, self.com_nom = ik.solve(pel_nom, self.tg, q_nom, iters=40)
-        self.duration = SW.show_duration()
+        self.duration = float(duration) if duration is not None else SW.show_duration()
         self.scale_used, self.com_err_mm, self.foot_err_mm = None, None, None
-        self.seg_group = np.zeros(len(SW.SHOW), int)
-        for g, (a, b, _) in enumerate(SW.GROUPS):
-            self.seg_group[a:b + 1] = g
+        if ch is None:
+            self.seg_group = np.zeros(len(SW.SHOW), int); groups = SW.GROUPS
+            for g, (a, b, _) in enumerate(groups):
+                self.seg_group[a:b + 1] = g
+        else:                                                   # custom choreography: one group
+            self.seg_group = np.zeros(len(ch.starts) - 1, int); groups = [(0, 0, "all")]
         if force_scale is not None:                    # scalar -> same amplitude everywhere, list of 5 -> one amplitude per choreography group
-            fs = [float(force_scale)] * len(SW.GROUPS) if np.isscalar(force_scale) else [float(x) for x in force_scale]
+            fs = [float(force_scale)] * len(groups) if np.isscalar(force_scale) else [float(x) for x in force_scale]
             scales = (fs,)
         else:
-            scales = [[float(s)] * len(SW.GROUPS) for s in scales]
+            scales = [[float(s)] * len(groups) for s in scales]
         for sc in scales:
             Q, Yc, e_com, e_foot = self._build(sc)
             if verbose:
@@ -71,7 +74,7 @@ class ShowPD:
             t = k * self.dt
             qa = self.ch.q_ref(t * K)
             q[~self.leg_mask] = qa[~self.leg_mask]
-            kseg = int(np.clip(np.searchsorted(self.ch.starts, t * K, side="right") - 1, 0, len(SW.SHOW) - 1))
+            kseg = int(np.clip(np.searchsorted(self.ch.starts, t * K, side="right") - 1, 0, len(self.seg_group) - 1))
             sg = gs[self.seg_group[kseg]]                # groups start and end at zero offset, so switching scale is continuous
             o = self.ch.com_offset(t * K) * np.array([sg, sg, sg * self.squat_gain])
             pitch = sg * float(self.ch.pel_pitch(t * K)[0])
@@ -93,3 +96,33 @@ class ShowPD:
         lerp = lambda A: A[i] * (1 - f) + A[i + 1] * f
         wL = float(np.clip(0.5 + lerp(self.Yc[:, None])[0] / C.FOOT_WIDTH, 0.2, 0.8))
         return lerp(self.Q), lerp(self.QD), lerp(self.QDD), {"L": wL, "R": 1.0 - wL}
+
+
+class SquatChoreo:
+    """Stand -> squat down (3 s) -> hold (2 s) -> stand up (3 s); arms and neck stay in the nominal pose.  Same interface as ShowWBC."""
+
+    def __init__(self, q_nom, depth=0.20, T=(1.0, 3.0, 2.0, 3.0, 1.0)):
+        self.q_nom, self.depth = q_nom.copy(), depth
+        self.starts = np.concatenate([[0.0], np.cumsum(T)])
+        self.T = T
+
+    def total(self):
+        return float(self.starts[-1])
+
+    def _s(self, t):                       # 0 standing .. 1 full depth, minimum-jerk
+        from planner import minjerk
+        a = self.starts
+        if t < a[1]: return 0.0
+        if t < a[2]: return float(minjerk((t - a[1]) / self.T[1])[0])
+        if t < a[3]: return 1.0
+        if t < a[4]: return 1.0 - float(minjerk((t - a[3]) / self.T[3])[0])
+        return 0.0
+
+    def q_ref(self, t):
+        return self.q_nom.copy()
+
+    def com_offset(self, t):
+        return np.array([0.0, 0.0, -self.depth * self._s(t)])
+
+    def pel_pitch(self, t):
+        return np.zeros(1)

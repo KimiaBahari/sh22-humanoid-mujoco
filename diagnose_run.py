@@ -18,6 +18,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--com-height", type=float, default=0.95)
 ap.add_argument("--speed", type=float, default=2.5)
 ap.add_argument("--skew", type=float, default=1.0, help="swing_skew (1 = original swing, 0.6 = front-loaded)")
+ap.add_argument("--extras", action="store_true", help="switch on contact gating, reach clamp and knee limit (off by default)")
 a = ap.parse_args()
 buf = collections.deque(maxlen=30)
 state = dict(after=0, fails=0, triggered=False)
@@ -64,6 +65,6 @@ def trace(i, d, r, wbc, ref, tau, plan):
     return state["after"] >= 12
 
 
-simulate("run", 12.0, a.speed, com_height=a.com_height, tau_scale=1.5, ramp=5.0, quiet=True, trace=trace, overrides=dict(swing_skew=a.skew))
+simulate("run", 12.0, a.speed, com_height=a.com_height, tau_scale=1.5, ramp=5.0, quiet=True, trace=trace, overrides=dict(swing_skew=a.skew, **(dict(gate=1, reach_clamp=1, knee_limit=1) if a.extras else {})))
 if not state["triggered"]:
     print("No violent event in 12 s: the run is stable at this COM height.")
